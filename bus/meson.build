@@ -11,8 +11,10 @@ else
 endif
 
 busconfig_dir = join_paths(atspi_datadir, 'defaults/at-spi2')
-session_dir = join_paths(atspi_sysconfdir, 'xdg/autostart')
-xwayland_session_dir = join_paths(atspi_sysconfdir, 'xdg/Xwayland-session.d')
+# Fluffy: a package's own files stay in the package; /etc is the
+# administrator's.
+session_dir = join_paths(atspi_prefix, 'etc/xdg/autostart')
+xwayland_session_dir = join_paths(atspi_prefix, 'etc/xdg/Xwayland-session.d')
 
 configure_file(input: 'accessibility.conf.in',
                output: 'accessibility.conf',
