@@ -685,8 +685,10 @@ add_accessible_from_iter (DBusMessageIter *iter)
 
   _atspi_accessible_add_cache (accessible, ATSPI_CACHE_NAME | ATSPI_CACHE_ROLE |
                                                ATSPI_CACHE_PARENT | ATSPI_CACHE_DESCRIPTION);
-  if (!atspi_state_set_contains (accessible->states,
-                                 ATSPI_STATE_MANAGES_DESCENDANTS) &&
+  /* These are the states that just came. atspi_state_set_contains would ask
+     the application for them again if it caches none, and would wait for ever:
+     a message is being dispatched here, and libdbus dispatches one at a time. */
+  if (!(accessible->states->states & ((gint64) 1 << ATSPI_STATE_MANAGES_DESCENDANTS)) &&
       children_cached)
     _atspi_accessible_add_cache (accessible, ATSPI_CACHE_CHILDREN);
 
