@@ -59,13 +59,16 @@ atspi_headers = [
   'atspi-value.h',
 ]
 
+atspi_includes = [ root_inc, registryd_inc ]
 atspi_deps = [ libdbus_dep, dbus_glib_dep, gobject_dep, gio_dep, dbind_dep, x11_deps, ]
 
 if x11_dep.found()
   atspi_sources += ['atspi-device-x11.c']
   atspi_headers += ['atspi-device-x11.h']
-  # (Its header alone: atspi-device-x11.c opens the library.)
-  atspi_deps += [ xres_dep.partial_dependency(compile_args: true, includes: true) ]
+  # atspi-device-x11.c opens the library, and atspi-2.pc doesn't name it.
+  if xres_dep.found()
+    atspi_includes += include_directories(xres_dep.get_variable('includedir'))
+  endif
 endif
 
 if not dbus_glib_dep.found()
@@ -106,7 +109,7 @@ atspi_enum_h = atspi_enums[1]
 atspi = library('atspi', atspi_sources + atspi_enums + atspi_marshals,
                        version: soversion,
                        soversion: soversion.split('.')[0],
-                       include_directories: [ root_inc, registryd_inc ],
+                       include_directories: atspi_includes,
                        dependencies: atspi_deps,
                        install: true)
 

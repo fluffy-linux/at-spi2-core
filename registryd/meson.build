@@ -24,7 +24,7 @@ if x11_dep.found()
     'ucs2keysym.c',
   ]
 
-  registryd_deps += x11_deps 
+  registryd_deps += x11_deps + [ xtest_dep ] 
 endif
 
 executable('at-spi2-registryd', registryd_sources,

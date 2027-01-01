@@ -158,8 +158,8 @@ x11_dep = dependency('x11', required: get_option('x11'))
 if x11_dep.found()
   x11_deps += x11_dep
   at_spi_conf.set('HAVE_X11', 1)
+  # The registry's alone: in x11_deps, atspi-2.pc would name it.
   xtest_dep = dependency('xtst')
-  x11_deps += xtest_dep
   if cc.has_function('XkbGetMap', dependencies: x11_deps)
     at_spi_conf.set('HAVE_XKB', 1)
   endif
