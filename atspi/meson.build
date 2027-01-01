@@ -64,7 +64,8 @@ atspi_deps = [ libdbus_dep, dbus_glib_dep, gobject_dep, gio_dep, dbind_dep, x11_
 if x11_dep.found()
   atspi_sources += ['atspi-device-x11.c']
   atspi_headers += ['atspi-device-x11.h']
-  atspi_deps += [ xres_dep ]
+  # (Its header alone: atspi-device-x11.c opens the library.)
+  atspi_deps += [ xres_dep.partial_dependency(compile_args: true, includes: true) ]
 endif
 
 if not dbus_glib_dep.found()

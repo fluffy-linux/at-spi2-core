@@ -29,10 +29,45 @@
 #include <X11/extensions/XInput2.h>
 #ifdef HAVE_XRES
 #include <X11/extensions/XRes.h>
+#include <dlfcn.h>
 #endif
 
 #ifdef HAVE_XRES
 static gboolean poll_mouse_idle (gpointer data);
+
+/* libXRes is opened when a program, such as a screen reader, asks to follow
+   the pointer: every GTK program links libatspi, and doesn't.
+   This is the systemd project's note of it, for whoever reads a file's
+   dependencies:
+   https://uapi-group.org/specifications/specs/elf_dlopen_metadata/ */
+#define XRES_SONAME "libXRes.so.1"
+#define XRES_NOTE \
+  "[{\"feature\":\"xres\"," \
+  "\"description\":\"Following the pointer on X11\"," \
+  "\"priority\":\"suggested\",\"soname\":[\"" XRES_SONAME "\"]}]"
+
+__attribute__ ((used, section (".note.dlopen"), aligned (4)))
+static const struct
+{
+  guint32 name_size, desc_size, type;
+  char name[4];
+  char desc[sizeof (XRES_NOTE)];
+} xres_note = { 4, sizeof (XRES_NOTE), 0x407c0c0a, "FDO", XRES_NOTE };
+
+static __typeof__ (XResQueryClientIds) *xres_query_client_ids;
+static __typeof__ (XResGetClientPid) *xres_get_client_pid;
+static __typeof__ (XResClientIdsDestroy) *xres_client_ids_destroy;
+
+static gboolean
+load_xres (void)
+{
+  void *lib = dlopen (XRES_SONAME, RTLD_NOW | RTLD_LOCAL);
+
+  return lib &&
+         (xres_query_client_ids = dlsym (lib, "XResQueryClientIds")) &&
+         (xres_get_client_pid = dlsym (lib, "XResGetClientPid")) &&
+         (xres_client_ids_destroy = dlsym (lib, "XResClientIdsDestroy"));
+}
 #endif
 
 #define ATSPI_VIRTUAL_MODIFIER_MASK 0x0000f000
@@ -966,19 +1001,19 @@ get_pid_from_window (Display *display, Window window)
   client_spec.client = window;
   client_spec.mask = XRES_CLIENT_ID_PID_MASK;
 
-  if (XResQueryClientIds (display, 1, &client_spec,
-                          &client_id_count, &client_ids) == Success)
+  if (xres_query_client_ids (display, 1, &client_spec,
+                             &client_id_count, &client_ids) == Success)
     {
       long i;
 
       for (i = 0; i < client_id_count; i++)
         {
-          pid = XResGetClientPid (&client_ids[i]);
+          pid = xres_get_client_pid (&client_ids[i]);
           if (pid != -1)
             break;
         }
 
-      XResClientIdsDestroy (client_id_count, client_ids);
+      xres_client_ids_destroy (client_id_count, client_ids);
     }
 
   return pid;
@@ -1100,7 +1135,12 @@ atspi_device_x11_set_capabilities (AtspiDevice *device, AtspiDeviceCapability ca
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
 
   if (capabilities & ATSPI_DEVICE_CAP_POINTER_MONITOR && !priv->pointer_monitor_enabled)
-    enable_pointer_monitor (x11_device);
+    {
+      if (load_xres ())
+        enable_pointer_monitor (x11_device);
+      else
+        g_warning ("Attempt to enable ATSPI_DEVICE_CAP_POINTER_MONITOR: %s", dlerror ());
+    }
   else if (!(capabilities & ATSPI_DEVICE_CAP_POINTER_MONITOR) && priv->pointer_monitor_enabled)
     disable_pointer_monitor (x11_device);
 #else
